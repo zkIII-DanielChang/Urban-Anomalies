@@ -13,7 +13,29 @@ export interface Unit {
   pos: Cell;
 }
 
-export type Terrain = 'trap' | 'weapon' | 'exit';
+export type TerrainKind = 'spike' | 'slime' | 'weapon' | 'exit';
+
+export interface TerrainCell {
+  kind: TerrainKind;
+  /** 只有 weapon 用：刷新点或掉落物携带的武器 id */
+  weaponId?: string;
+  /**
+   * 暗置陷阱为 false：不画、不预警，第一次被身体进入时翻开并当回合生效（方案四 14.6 口径 3）。
+   * 翻开后永久可见（R7 G5）——否则下一回合的高亮层无从画起。
+   */
+  visible: boolean;
+}
+
+export interface TerrainEntry {
+  cell: Cell;
+  terrain: TerrainCell;
+}
+
+/** 一格只放一个对象。掉落武器覆盖陷阱是 R7 G6 定的口径，不是疏漏。 */
+export interface TerrainOptions {
+  weaponId?: string;
+  visible?: boolean;
+}
 
 export function keyOf(c: number, r: number): string {
   return c + ',' + r;
@@ -28,7 +50,7 @@ export class BattleGrid {
   readonly cols: number;
   readonly rows: number;
   private readonly walls = new Set<string>();
-  private readonly terrain = new Map<string, Terrain>();
+  private readonly terrain = new Map<string, TerrainCell>();
   private readonly units = new Map<string, Unit>();
 
   constructor(cols = 6, rows = 8) {
@@ -53,12 +75,39 @@ export class BattleGrid {
     return !this.inBounds(cell) || this.isWall(cell);
   }
 
-  setTerrain(cell: Cell, kind: Terrain): void {
-    this.terrain.set(keyOf(cell.c, cell.r), kind);
+  setTerrain(cell: Cell, kind: TerrainKind, opts: TerrainOptions = {}): void {
+    this.terrain.set(keyOf(cell.c, cell.r), {
+      kind,
+      weaponId: opts.weaponId,
+      visible: opts.visible !== false
+    });
   }
 
-  terrainAt(cell: Cell): Terrain | undefined {
+  terrainAt(cell: Cell): TerrainCell | undefined {
     return this.terrain.get(keyOf(cell.c, cell.r));
+  }
+
+  clearTerrain(cell: Cell): void {
+    this.terrain.delete(keyOf(cell.c, cell.r));
+  }
+
+  /** 陷阱被进入后翻开并对本场永久可见。 */
+  revealTerrain(cell: Cell): void {
+    const t = this.terrain.get(keyOf(cell.c, cell.r));
+    if (t) t.visible = true;
+  }
+
+  isSpike(cell: Cell): boolean {
+    return this.terrain.get(keyOf(cell.c, cell.r))?.kind === 'spike';
+  }
+
+  terrainEntries(): TerrainEntry[] {
+    const out: TerrainEntry[] = [];
+    this.terrain.forEach((terrain, k) => {
+      const parts = k.split(',');
+      out.push({ cell: { c: Number(parts[0]), r: Number(parts[1]) }, terrain });
+    });
+    return out;
   }
 
   unitAt(cell: Cell): Unit | undefined {

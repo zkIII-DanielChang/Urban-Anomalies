@@ -1,5 +1,5 @@
 import { _decorator, Button, Color, Component, instantiate, Label, Node, Sprite, UITransform, Vec3, view } from 'cc';
-import { getSolidSpriteFrame } from '../UI/UiKit';
+import { getSolidSpriteFrame } from '../../Scripts/UI/UiKit';
 import { BattleRules, PlayerAction } from './BattleRules';
 const { ccclass } = _decorator;
 type Phase = 'battle' | 'win' | 'lose';
